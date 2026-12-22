@@ -39,7 +39,7 @@ The image supports `linux/amd64`, `linux/arm64` and `linux/arm/v7` (Raspberry Pi
 ```yaml
 services:
   voddownloader:
-    image: ghcr.io/biskyt/voddownloader:latest
+    image: ghcr.io/theitguyglobal/voddownloader:latest
     container_name: voddownloader
     environment:
       - TZ=Europe/London
