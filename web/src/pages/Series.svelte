@@ -15,13 +15,8 @@
 
   async function load() {
     try {
+      // All seasons start collapsed. Click a season to open it.
       data = await api.get(`/api/series/${encodeURIComponent(id)}` + qs({ provider: pid }));
-      if (Object.keys(open).length === 0) {
-        // Open the first season that is not complete on disk.
-        const seasons = data.detail.info.seasons;
-        const first = seasons.find((s) => s.episodes.some((e) => !onDisk(e))) || seasons[0];
-        if (first) open = { [first.number]: true };
-      }
     } catch (e) {
       error = e.message;
     }

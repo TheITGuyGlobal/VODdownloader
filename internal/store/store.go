@@ -70,16 +70,11 @@ CREATE VIRTUAL TABLE IF NOT EXISTS items_fts USING fts5(
 	name, content='items', content_rowid='rowid',
 	tokenize='unicode61 remove_diacritics 2'
 );
-CREATE TRIGGER IF NOT EXISTS items_ai AFTER INSERT ON items BEGIN
-	INSERT INTO items_fts(rowid, name) VALUES (new.rowid, new.name);
-END;
-CREATE TRIGGER IF NOT EXISTS items_ad AFTER DELETE ON items BEGIN
-	INSERT INTO items_fts(items_fts, rowid, name) VALUES ('delete', old.rowid, old.name);
-END;
-CREATE TRIGGER IF NOT EXISTS items_au AFTER UPDATE ON items BEGIN
-	INSERT INTO items_fts(items_fts, rowid, name) VALUES ('delete', old.rowid, old.name);
-	INSERT INTO items_fts(rowid, name) VALUES (new.rowid, new.name);
-END;
+-- The search index is updated in bulk by the catalogue refresh (see
+-- FTSAdd and FTSRemove). Triggers for each row made a refresh slow.
+DROP TRIGGER IF EXISTS items_ai;
+DROP TRIGGER IF EXISTS items_ad;
+DROP TRIGGER IF EXISTS items_au;
 
 -- M3U series episodes (Xtream episodes come from the API on demand).
 CREATE TABLE IF NOT EXISTS m3u_episodes (
@@ -122,12 +117,20 @@ CREATE TABLE IF NOT EXISTS downloads (
 CREATE INDEX IF NOT EXISTS downloads_status ON downloads(status);
 `
 
+// FTSRemove removes the items of a provider from the search index. Run it
+// before the items are deleted.
+const FTSRemove = `INSERT INTO items_fts(items_fts, rowid, name)
+	SELECT 'delete', rowid, name FROM items WHERE provider_id=?`
+
+// FTSAdd adds the items of a provider to the search index.
+const FTSAdd = `INSERT INTO items_fts(rowid, name) SELECT rowid, name FROM items WHERE provider_id=?`
+
 // Open opens or creates the database at path.
 func Open(path string) (*Store, error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return nil, err
 	}
-	dsn := fmt.Sprintf("file:%s?_pragma=journal_mode(WAL)&_pragma=busy_timeout(60000)&_pragma=foreign_keys(1)&_pragma=synchronous(NORMAL)&_txlock=immediate", path)
+	dsn := fmt.Sprintf("file:%s?_pragma=journal_mode(WAL)&_pragma=busy_timeout(60000)&_pragma=foreign_keys(1)&_pragma=synchronous(NORMAL)&_pragma=cache_size(-16000)&_pragma=temp_store(MEMORY)&_txlock=immediate", path)
 	db, err := sql.Open("sqlite", dsn)
 	if err != nil {
 		return nil, err

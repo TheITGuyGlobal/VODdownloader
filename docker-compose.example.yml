@@ -17,7 +17,7 @@ services:
     restart: unless-stopped
 
   voddownloader:
-    image: ghcr.io/biskyt/voddownloader:latest
+    image: ghcr.io/theitguyglobal/voddownloader:latest
     container_name: voddownloader
     network_mode: "service:vpn"
     depends_on: [vpn]

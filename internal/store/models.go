@@ -165,6 +165,7 @@ func (s *Store) DeleteProvider(id int64) error {
 	}
 	defer tx.Rollback()
 	for _, q := range []string{
+		FTSRemove,
 		`DELETE FROM items WHERE provider_id=?`,
 		`DELETE FROM categories WHERE provider_id=?`,
 		`DELETE FROM m3u_episodes WHERE provider_id=?`,
