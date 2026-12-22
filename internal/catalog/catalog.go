@@ -189,6 +189,11 @@ func (s *Service) refreshM3U(ctx context.Context, p *store.Provider) error {
 
 func (s *Service) save(pid int64, cats []provider.Category, items []provider.Item, eps []provider.M3UEpisode) error {
 	s.setStatus(pid, func(r *RefreshStatus) { r.Stage = "saving" })
+	step := time.Now()
+	lap := func(name string) {
+		slog.Debug("catalogue save", "provider", pid, "step", name, "took", time.Since(step).Round(time.Millisecond))
+		step = time.Now()
+	}
 	tx, err := s.st.DB.Begin()
 	if err != nil {
 		return err
@@ -196,6 +201,7 @@ func (s *Service) save(pid int64, cats []provider.Category, items []provider.Ite
 	defer tx.Rollback()
 	for _, q := range []string{
 		`DELETE FROM categories WHERE provider_id=?`,
+		store.FTSRemove,
 		`DELETE FROM items WHERE provider_id=?`,
 		`DELETE FROM m3u_episodes WHERE provider_id=?`,
 	} {
@@ -203,6 +209,7 @@ func (s *Service) save(pid int64, cats []provider.Category, items []provider.Ite
 			return err
 		}
 	}
+	lap("delete old")
 	cstmt, err := tx.Prepare(`INSERT OR IGNORE INTO categories(provider_id,kind,id,name) VALUES(?,?,?,?)`)
 	if err != nil {
 		return err
@@ -213,12 +220,36 @@ func (s *Service) save(pid int64, cats []provider.Category, items []provider.Ite
 			return err
 		}
 	}
-	istmt, err := tx.Prepare(`INSERT OR IGNORE INTO items(provider_id,kind,remote_id,name,clean_name,year,
-		category_id,poster,rating,plot,ext,stream_url,added) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+	// Many rows in one statement are much faster than one statement for
+	// each row.
+	const itemCols = 13
+	const batchRows = 250
+	insertSQL := func(n int) string {
+		row := "(" + strings.TrimSuffix(strings.Repeat("?,", itemCols), ",") + ")"
+		return `INSERT OR IGNORE INTO items(provider_id,kind,remote_id,name,clean_name,year,
+			category_id,poster,rating,plot,ext,stream_url,added) VALUES ` +
+			strings.TrimSuffix(strings.Repeat(row+",", n), ",")
+	}
+	fullBatch, err := tx.Prepare(insertSQL(batchRows))
 	if err != nil {
 		return err
 	}
-	defer istmt.Close()
+	defer fullBatch.Close()
+	args := make([]any, 0, batchRows*itemCols)
+	flush := func() error {
+		n := len(args) / itemCols
+		if n == 0 {
+			return nil
+		}
+		var err error
+		if n == batchRows {
+			_, err = fullBatch.Exec(args...)
+		} else {
+			_, err = tx.Exec(insertSQL(n), args...)
+		}
+		args = args[:0]
+		return err
+	}
 	movies, series := 0, 0
 	for _, it := range items {
 		if it.RemoteID == "" || it.Name == "" {
@@ -228,9 +259,12 @@ func (s *Service) save(pid int64, cats []provider.Category, items []provider.Ite
 		if it.Year == 0 {
 			it.Year = y
 		}
-		if _, err := istmt.Exec(pid, it.Kind, it.RemoteID, it.Name, clean, it.Year, it.CategoryID,
-			it.Poster, it.Rating, it.Plot, it.Ext, it.StreamURL, it.Added); err != nil {
-			return err
+		args = append(args, pid, it.Kind, it.RemoteID, it.Name, clean, it.Year, it.CategoryID,
+			it.Poster, it.Rating, it.Plot, it.Ext, it.StreamURL, it.Added)
+		if len(args) == batchRows*itemCols {
+			if err := flush(); err != nil {
+				return err
+			}
 		}
 		if it.Kind == "movie" {
 			movies++
@@ -238,6 +272,14 @@ func (s *Service) save(pid int64, cats []provider.Category, items []provider.Ite
 			series++
 		}
 	}
+	if err := flush(); err != nil {
+		return err
+	}
+	lap("insert items")
+	if _, err := tx.Exec(store.FTSAdd, pid); err != nil {
+		return err
+	}
+	lap("search index")
 	if len(eps) > 0 {
 		estmt, err := tx.Prepare(`INSERT INTO m3u_episodes(provider_id,series_id,season,episode,title,ext,url,poster)
 			VALUES(?,?,?,?,?,?,?,?)`)
@@ -251,20 +293,27 @@ func (s *Service) save(pid int64, cats []provider.Category, items []provider.Ite
 			}
 		}
 	}
+	lap("insert episodes")
 	// Items with a category that the provider did not list go in "Other".
 	if _, err := tx.Exec(`INSERT OR IGNORE INTO categories(provider_id,kind,id,name)
-		SELECT DISTINCT provider_id, kind, category_id, CASE WHEN category_id='' THEN 'Other' ELSE 'Category '||category_id END
-		FROM items WHERE provider_id=? AND category_id NOT IN (SELECT id FROM categories c WHERE c.provider_id=items.provider_id AND c.kind=items.kind)`, pid); err != nil {
+		SELECT DISTINCT i.provider_id, i.kind, i.category_id,
+			CASE WHEN i.category_id='' THEN 'Other' ELSE 'Category '||i.category_id END
+		FROM items i LEFT JOIN categories c
+			ON c.provider_id=i.provider_id AND c.kind=i.kind AND c.id=i.category_id
+		WHERE i.provider_id=? AND c.id IS NULL`, pid); err != nil {
 		return err
 	}
+	lap("missing categories")
 	if _, err := tx.Exec(`UPDATE categories SET item_count=(SELECT count(*) FROM items i
 		WHERE i.provider_id=categories.provider_id AND i.kind=categories.kind AND i.category_id=categories.id)
 		WHERE provider_id=?`, pid); err != nil {
 		return err
 	}
+	lap("category counts")
 	if err := tx.Commit(); err != nil {
 		return err
 	}
+	lap("commit")
 	s.setStatus(pid, func(r *RefreshStatus) { r.Movies, r.Series = movies, series })
 	return nil
 }
