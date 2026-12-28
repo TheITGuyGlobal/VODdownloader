@@ -6,6 +6,7 @@
   import Icon from './components/Icon.svelte';
   import Toasts from './components/Toasts.svelte';
   import IpBadge from './components/IpBadge.svelte';
+  import TracksWindow from './components/TracksWindow.svelte';
   import Player from './components/Player.svelte';
   import Search from './pages/Search.svelte';
   import Browse from './pages/Browse.svelte';
@@ -122,6 +123,7 @@
 </main>
 
 <Player />
+<TracksWindow />
 <Toasts />
 
 <style>

@@ -40,7 +40,7 @@
         {#if info?.cast}<p class="small"><span class="faint">Cast</span> {info.cast}</p>{/if}
         {#if info?.director}<p class="small"><span class="faint">Director</span> {info.director}</p>{/if}
         {#if item && item.name !== item.title}<p class="small faint">Provider name: {item.name}</p>{/if}
-        {#if info?.labels}<div class="quality"><Labels labels={info.labels} /></div>{/if}
+        {#if info?.labels || info?.audio_lang}<div class="quality"><Labels labels={info.labels} lang={info.audio_lang} /></div>{/if}
         <div class="actions">{@render children?.()}</div>
       </div>
     </div>

@@ -1,10 +1,12 @@
 <script>
   // The picture and sound labels of a file. Shows nothing when they are not known.
-  let { labels } = $props();
+  import { languageName } from '../lib/tracks.svelte.js';
+  let { labels, lang = '' } = $props();
+  const all = $derived([...(labels || []), ...(languageName(lang) ? [`Audio: ${languageName(lang)}`] : [])]);
 </script>
 
-{#if labels?.length}
-  <span class="labels">{#each labels as l (l)}<span class="label">{l}</span>{/each}</span>
+{#if all.length}
+  <span class="labels">{#each all as l (l)}<span class="label">{l}</span>{/each}</span>
 {/if}
 
 <style>

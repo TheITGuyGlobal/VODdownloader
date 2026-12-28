@@ -14,6 +14,7 @@ import (
 	"log"
 	"math/rand"
 	"net/http"
+	"os"
 	"strconv"
 	"strings"
 	"time"
@@ -48,7 +49,7 @@ func addQuality(info map[string]any, id int) {
 		info["video"], info["audio"] = []any{}, []any{}
 	case 1:
 		info["video"] = map[string]any{"codec_name": "h264", "width": 1920, "height": 1080}
-		info["audio"] = map[string]any{"codec_name": "ac3", "channels": 6}
+		info["audio"] = map[string]any{"codec_name": "ac3", "channels": 6, "tags": map[string]any{"language": "eng"}}
 	case 2:
 		info["video"] = map[string]any{"codec_name": "hevc", "width": 3840, "height": 1600, "color_transfer": "smpte2084"}
 		info["audio"] = map[string]any{"codec_name": "eac3", "profile": "Dolby Digital Plus + Dolby Atmos", "channels": 6}
@@ -64,6 +65,7 @@ func main() {
 	nSeries := flag.Int("series", 800, "number of series")
 	size := flag.Int("size", 4<<20, "size of each fake video file in bytes")
 	rate := flag.Int("rate", 2<<20, "bytes per second for each download, 0 for no limit")
+	file := flag.String("video", "", "serve this file as each video, in place of a fake file")
 	flag.Parse()
 
 	r := rand.New(rand.NewSource(1))
@@ -105,6 +107,13 @@ func main() {
 	}
 	host := ""
 	video := bytes.Repeat([]byte{0x47}, *size)
+	if *file != "" {
+		b, err := os.ReadFile(*file)
+		if err != nil {
+			log.Fatal(err)
+		}
+		video = b
+	}
 	srt := []byte("1\n00:00:01,000 --> 00:00:03,000\nForced subtitle line\n")
 
 	http.HandleFunc("/player_api.php", func(w http.ResponseWriter, req *http.Request) {
