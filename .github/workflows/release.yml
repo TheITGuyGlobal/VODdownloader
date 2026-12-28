@@ -1,0 +1,59 @@
+name: release
+
+# Start this by hand on main. It creates the version tag and the GitHub
+# release, then starts the build workflow on the tag, which publishes the
+# image with the version number.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version, for example 0.2.0'
+        required: true
+      notes:
+        description: 'Release notes (Markdown). Empty: GitHub lists the merged pull requests.'
+        required: false
+
+concurrency: release
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # the tag and the release
+      actions: write # start the build workflow
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: v${{ inputs.version }}
+      NOTES: ${{ inputs.notes }}
+    steps:
+      - name: Check the version and the commit
+        run: |
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "::error::Start this workflow on main."
+            exit 1
+          fi
+          if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::The version must have the form 1.2.3, with no v."
+            exit 1
+          fi
+          tags=$(gh api "repos/$GH_REPO/git/matching-refs/tags/$TAG" --jq '.[].ref')
+          if grep -qxF "refs/tags/$TAG" <<< "$tags"; then
+            echo "::error::The tag $TAG exists already."
+            exit 1
+          fi
+          passed=$(gh api "repos/$GH_REPO/actions/workflows/build.yml/runs?head_sha=$GITHUB_SHA&event=push&status=success" --jq .total_count)
+          if [ "$passed" -eq 0 ]; then
+            echo "::error::The build workflow has not passed on this commit of main. Wait until it passes."
+            exit 1
+          fi
+      - name: Create the release
+        run: |
+          if [ -n "$NOTES" ]; then
+            gh release create "$TAG" --target "$GITHUB_SHA" --title "$TAG" --notes "$NOTES"
+          else
+            gh release create "$TAG" --target "$GITHUB_SHA" --title "$TAG" --generate-notes
+          fi
+      # A tag that a workflow makes does not start other workflows.
+      - name: Build the version image
+        run: gh workflow run build.yml --ref "$TAG"
