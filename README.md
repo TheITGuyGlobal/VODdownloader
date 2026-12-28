@@ -118,6 +118,10 @@ Run the tests:
 go test -race ./...
 ```
 
+### Releases
+
+A merge to `main` publishes the `latest` image. To release a version, wait until the **build** workflow passes on `main`. Then start the **release** workflow on `main` with the version number, for example `0.2.0`. It creates the tag and the GitHub release, and publishes the image with the version number.
+
 ### Project structure
 
 | Path | Contents |
