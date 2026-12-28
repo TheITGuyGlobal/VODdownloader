@@ -40,6 +40,24 @@ type series struct {
 	Eps     int
 }
 
+// addQuality adds the video and audio details of a file, with the field
+// names of ffprobe. One file in four has none, as with some providers.
+func addQuality(info map[string]any, id int) {
+	switch id % 4 {
+	case 0:
+		info["video"], info["audio"] = []any{}, []any{}
+	case 1:
+		info["video"] = map[string]any{"codec_name": "h264", "width": 1920, "height": 1080}
+		info["audio"] = map[string]any{"codec_name": "ac3", "channels": 6}
+	case 2:
+		info["video"] = map[string]any{"codec_name": "hevc", "width": 3840, "height": 1600, "color_transfer": "smpte2084"}
+		info["audio"] = map[string]any{"codec_name": "eac3", "profile": "Dolby Digital Plus + Dolby Atmos", "channels": 6}
+	case 3:
+		info["video"] = map[string]any{"codec_name": "h264", "width": 640, "height": 360}
+		info["audio"] = map[string]any{"codec_name": "aac", "channels": 2}
+	}
+}
+
 func main() {
 	addr := flag.String("listen", ":8090", "listen address")
 	nMovies := flag.Int("movies", 3000, "number of movies")
@@ -139,6 +157,7 @@ func main() {
 						"backdrop_path": []string{fmt.Sprintf("https://picsum.photos/seed/b%d/1280/720", m.ID)},
 						"genre":         "Action, Drama", "cast": "Actor One, Actor Two", "director": "A. Director",
 						"releasedate": fmt.Sprintf("%d-05-01", m.Year), "duration": "01:52:00", "rating": "7.1"}
+					addQuality(info, m.ID)
 					if m.Subtitle {
 						info["subtitles"] = []map[string]any{
 							{"url": fmt.Sprintf("%s/subs/%d.en.forced.srt", host, m.ID), "language": "English", "forced": true},
@@ -170,6 +189,7 @@ func main() {
 						"container_extension": "mkv", "season": sn,
 						"info": map[string]any{"plot": "Episode plot text.", "duration": "00:45:00",
 							"movie_image": fmt.Sprintf("https://picsum.photos/seed/e%d/400/225", eid)}}
+					addQuality(ep["info"].(map[string]any), eid)
 					if e == 1 {
 						ep["info"].(map[string]any)["subtitles"] = []map[string]any{
 							{"url": fmt.Sprintf("%s/subs/%d.forced.srt", host, eid), "label": "English (Forced)"}}

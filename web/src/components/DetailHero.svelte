@@ -1,6 +1,7 @@
 <script>
   import { img } from '../lib/api.js';
   import Icon from './Icon.svelte';
+  import Labels from './Labels.svelte';
   let { item, info, kind, children } = $props();
   let posterFailed = $state(false);
   const poster = $derived(info?.poster || info?.cover || item?.poster);
@@ -39,6 +40,7 @@
         {#if info?.cast}<p class="small"><span class="faint">Cast</span> {info.cast}</p>{/if}
         {#if info?.director}<p class="small"><span class="faint">Director</span> {info.director}</p>{/if}
         {#if item && item.name !== item.title}<p class="small faint">Provider name: {item.name}</p>{/if}
+        {#if info?.labels}<div class="quality"><Labels labels={info.labels} /></div>{/if}
         <div class="actions">{@render children?.()}</div>
       </div>
     </div>
@@ -145,6 +147,9 @@
     font-size: 13.5px;
     margin: 4px 0;
     color: var(--text-2);
+  }
+  .quality {
+    margin-top: 14px;
   }
   .actions {
     margin-top: 20px;
