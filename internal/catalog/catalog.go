@@ -400,14 +400,8 @@ func nullStr(ns sql.NullString) string {
 // as a prefix.
 func ftsQuery(q string) string {
 	var parts []string
-	for _, w := range strings.FieldsFunc(strings.ToLower(q), func(r rune) bool {
-		return !(r == '\'' || r >= '0' && r <= '9' || r >= 'a' && r <= 'z' || r > 127)
-	}) {
-		w = strings.Trim(w, "'")
-		if w == "" {
-			continue
-		}
-		parts = append(parts, `"`+strings.ReplaceAll(w, `"`, `""`)+`"*`)
+	for _, w := range searchWords(q) {
+		parts = append(parts, `"`+w+`"*`)
 	}
 	return strings.Join(parts, " ")
 }

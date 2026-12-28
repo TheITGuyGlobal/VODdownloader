@@ -10,6 +10,7 @@
   let res = $state(null);
   let loading = $state(false);
   let error = $state('');
+  let sort = $state(route.query.get('sort') || 'match');
   let filter = $state('all');
   let catFilter = $state('');
   let input;
@@ -18,10 +19,10 @@
 
   const pid = $derived(app.active?.id);
 
-  async function run(text) {
+  async function run(text, keepCategory = false) {
     const my = ++seq;
     app.searchQuery = text;
-    replace('/search', text ? { q: text } : {});
+    replace('/search', text ? { q: text, ...(sort !== 'match' && { sort }) } : {});
     if (text.trim().length < 2) {
       res = null;
       loading = false;
@@ -30,10 +31,10 @@
     loading = true;
     error = '';
     try {
-      const r = await api.get('/api/search' + qs({ q: text, provider: pid }));
+      const r = await api.get('/api/search' + qs({ q: text, sort, provider: pid }));
       if (my === seq) {
         res = r;
-        catFilter = '';
+        if (!keepCategory) catFilter = '';
       }
     } catch (e) {
       if (my === seq) error = e.message;
@@ -106,6 +107,11 @@
           {#each categories as [c, n]}<option value={c}>{c} ({n})</option>{/each}
         </select>
       {/if}
+      <select class="input catsel" aria-label="Sort" bind:value={sort} onchange={() => (clearTimeout(timer), run(q, true))}>
+        <option value="match">Sort: Best match</option>
+        <option value="name">Sort: Name</option>
+        <option value="added">Sort: Recently added</option>
+      </select>
       <span class="faint took">{res.took_ms} ms</span>
     </div>
 

@@ -48,7 +48,7 @@ func TestSaveKeepsSearchIndexCorrect(t *testing.T) {
 
 	check := func(pid int64, q string, movies, series int) {
 		t.Helper()
-		r, err := s.Search(pid, q)
+		r, err := s.Search(pid, q, "")
 		if err != nil {
 			t.Fatal(err)
 		}

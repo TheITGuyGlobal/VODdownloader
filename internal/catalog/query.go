@@ -155,23 +155,32 @@ type SearchResult struct {
 }
 
 // Search returns all movies and series whose names match every word of q.
-func (s *Service) Search(pid int64, q string) (*SearchResult, error) {
+// The sort is "name", "added" (newest first), or the best match first for
+// all other values.
+func (s *Service) Search(pid int64, q, sortBy string) (*SearchResult, error) {
 	start := time.Now()
 	res := &SearchResult{Query: q, Movies: []*Item{}, Series: []*Item{}}
 	fq := ftsQuery(q)
 	if fq == "" {
 		return res, nil
 	}
+	order := "f.rank"
+	if sortBy == "name" || sortBy == "added" {
+		order = itemOrder(sortBy)
+	}
 	rows, err := s.st.DB.Query(itemSelect+`
 		JOIN items_fts f ON f.rowid = i.rowid
 		WHERE items_fts MATCH ? AND i.provider_id = ?
-		ORDER BY f.rank, i.name LIMIT 20000`, fq, pid)
+		ORDER BY `+order+`, i.name LIMIT 20000`, fq, pid)
 	if err != nil {
 		return nil, err
 	}
 	items, err := scanItems(rows)
 	if err != nil {
 		return nil, err
+	}
+	if order == "f.rank" {
+		sortByCloseness(items, q)
 	}
 	s.Library().Mark(items)
 	for _, it := range items {
@@ -183,6 +192,14 @@ func (s *Service) Search(pid int64, q string) (*SearchResult, error) {
 	}
 	res.TookMS = time.Since(start).Milliseconds()
 	return res, nil
+}
+
+// itemOrder returns the SQL order for a sort by "added" or by name.
+func itemOrder(sortBy string) string {
+	if sortBy == "added" {
+		return "i.added DESC, i.clean_name COLLATE NOCASE"
+	}
+	return "i.clean_name COLLATE NOCASE"
 }
 
 // Categories returns the categories of one kind.
@@ -212,15 +229,11 @@ func (s *Service) CategoryItems(pid int64, kind, cat, sortBy string, offset, lim
 		pid, kind, cat).Scan(&total); err != nil {
 		return nil, 0, err
 	}
-	order := "i.clean_name COLLATE NOCASE"
-	if sortBy == "added" {
-		order = "i.added DESC, i.clean_name COLLATE NOCASE"
-	}
 	if limit <= 0 || limit > 1000 {
 		limit = 200
 	}
 	rows, err := s.st.DB.Query(itemSelect+` WHERE i.provider_id=? AND i.kind=? AND i.category_id=?
-		ORDER BY `+order+` LIMIT ? OFFSET ?`, pid, kind, cat, limit, offset)
+		ORDER BY `+itemOrder(sortBy)+` LIMIT ? OFFSET ?`, pid, kind, cat, limit, offset)
 	if err != nil {
 		return nil, 0, err
 	}
