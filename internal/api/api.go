@@ -511,7 +511,7 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) search(w http.ResponseWriter, r *http.Request) {
-	res, err := s.Cat.Search(s.providerID(r), r.URL.Query().Get("q"))
+	res, err := s.Cat.Search(s.providerID(r), r.URL.Query().Get("q"), r.URL.Query().Get("sort"))
 	if err != nil {
 		serverErr(w, err)
 		return

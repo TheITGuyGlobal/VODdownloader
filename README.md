@@ -7,9 +7,10 @@ Use it in the same way as Sonarr and Radarr, but for IPTV video-on-demand.
 ## Features
 
 - **More than one provider.** Add Xtream Codes accounts and M3U playlists. Switch between them from the header.
-- **Fast, complete search.** The app keeps a local copy of each catalogue in SQLite with full-text search. A search returns all matches in a few milliseconds, with movies and series in separate groups. Each result shows its category, so you can see the difference between, for example, the English and the German version of a movie.
+- **Fast, complete search.** The app keeps a local copy of each catalogue in SQLite with full-text search. A search returns all matches in a few milliseconds, with movies and series in separate groups. The best match comes first: the full title, then titles that start with your text, then titles with a later word that starts with it. You can also sort by name or by date added. Each result shows its category, so you can see the difference between, for example, the English and the German version of a movie.
 - **Browse by category**, sorted by name or by date added.
 - **Detail pages** for movies and series, with plot, cast, seasons and episodes.
+- **Video and audio quality.** Movies and episodes show labels such as `1080p`, `HDR10` and `Dolby Digital 5.1`, when an Xtream provider sends these details.
 - **Season and episode selection.** Tick a season to select all its missing episodes, or tick single episodes.
 - **Library markers.** Posters and episodes that are already on disk get a badge.
 - **Managed queue.** Series download in season and episode order. Movies download in the order that you added them. You can pause, resume, cancel, retry and move items to the top, and pause the whole queue.

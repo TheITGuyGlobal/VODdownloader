@@ -49,6 +49,7 @@ type Episode struct {
 	Ext       string     `json:"ext"`
 	URL       string     `json:"-"`
 	Subtitles []Subtitle `json:"subtitles,omitempty"`
+	Labels    []string   `json:"labels,omitempty"` // picture and sound, see mediaLabels
 }
 
 // Season is one season of a series.
@@ -92,6 +93,7 @@ type MovieInfo struct {
 	Ext       string     `json:"ext"`
 	URL       string     `json:"-"`
 	Subtitles []Subtitle `json:"subtitles,omitempty"`
+	Labels    []string   `json:"labels,omitempty"` // picture and sound, see mediaLabels
 }
 
 // Subtitle is a subtitle file that the provider supplies.

@@ -3,6 +3,7 @@
   import { api, qs, img, pad } from '../lib/api.js';
   import { toast, refreshStatus } from '../lib/state.svelte.js';
   import Icon from '../components/Icon.svelte';
+  import Labels from '../components/Labels.svelte';
   import DetailHero from '../components/DetailHero.svelte';
   import { playProvider, playLocal } from '../lib/player.svelte.js';
 
@@ -130,6 +131,7 @@
                 <span class="et">
                   <span class="title">{e.title}</span>
                   {#if e.plot}<span class="plot faint">{e.plot}</span>{/if}
+                  <Labels labels={e.labels} />
                 </span>
                 <span class="tags">
                   {#if e.duration}<span class="faint small">{e.duration}</span>{/if}
@@ -244,6 +246,7 @@
     min-width: 0;
     display: flex;
     flex-direction: column;
+    gap: 3px;
   }
   .title {
     font-weight: 600;

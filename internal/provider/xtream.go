@@ -309,6 +309,8 @@ type infoBlock struct {
 	Duration  flex            `json:"duration"`
 	Trailer   flex            `json:"youtube_trailer"`
 	Subtitles json.RawMessage `json:"subtitles"`
+	Video     json.RawMessage `json:"video"`
+	Audio     json.RawMessage `json:"audio"`
 }
 
 func first(vals ...flex) string {
@@ -359,6 +361,7 @@ func (x *Xtream) MovieInfo(ctx context.Context, id string) (*MovieInfo, error) {
 		Duration: info.Duration.String(),
 		Trailer:  info.Trailer.String(),
 		Ext:      md.Ext.String(),
+		Labels:   mediaLabels(info.Video, info.Audio),
 	}
 	mi.Subtitles = append(parseSubtitles(info.Subtitles), parseSubtitles(md.Subtitles)...)
 	mi.URL = x.MovieURL(id, mi.Ext)
@@ -448,6 +451,7 @@ func (x *Xtream) SeriesInfo(ctx context.Context, id string) (*SeriesInfo, error)
 				Duration: ei.Duration.String(),
 				AirDate:  first(ei.Release, ei.Release2, ei.AirDate),
 				Ext:      e.Ext.String(),
+				Labels:   mediaLabels(ei.Video, ei.Audio),
 			}
 			ep.Subtitles = append(parseSubtitles(ei.Subtitles), parseSubtitles(e.Subtitles)...)
 			ep.URL = x.EpisodeURL(ep.ID, ep.Ext)
