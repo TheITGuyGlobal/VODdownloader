@@ -69,3 +69,18 @@ func TestXtreamLabels(t *testing.T) {
 		t.Errorf("episode with no details has labels %q", eps[1].Labels)
 	}
 }
+
+func TestAudioLang(t *testing.T) {
+	for in, want := range map[string]string{
+		`{"tags":{"language":"eng"}}`: "eng",
+		`{"tags":{"LANGUAGE":"GER"}}`: "ger",
+		`{"tags":{"language":"und"}}`: "",
+		`{"tags":[]}`:                 "",
+		`[]`:                          "",
+		``:                            "",
+	} {
+		if got := audioLang([]byte(in)); got != want {
+			t.Errorf("%s: got %q, want %q", in, got, want)
+		}
+	}
+}

@@ -3,6 +3,7 @@
   import { toast, refreshStatus } from '../lib/state.svelte.js';
   import Icon from '../components/Icon.svelte';
   import DetailHero from '../components/DetailHero.svelte';
+  import { checkTracks } from '../lib/tracks.svelte.js';
   import { playProvider, playLocal } from '../lib/player.svelte.js';
 
   let { pid, id } = $props();
@@ -58,6 +59,9 @@
     {#if d.local_path}
       <button class="btn" onclick={() => playLocal(d.local_path, d.item.title)}><Icon name="library" size={15} /> Play from library</button>
     {/if}
+    <button class="btn" onclick={() => checkTracks({ pid, id, path: d.local_path || '', title: d.item.title })}>
+      <Icon name="captions" size={16} /> Check languages
+    </button>
     {#if subs.length}<span class="chip info">Forced subtitles: {subs.map((s) => s.lang).join(', ')}</span>{/if}
   </DetailHero>
   <div class="page">

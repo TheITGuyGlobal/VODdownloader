@@ -5,6 +5,7 @@
   import Icon from '../components/Icon.svelte';
   import Labels from '../components/Labels.svelte';
   import DetailHero from '../components/DetailHero.svelte';
+  import { checkTracks, foundTracks, summary } from '../lib/tracks.svelte.js';
   import { playProvider, playLocal } from '../lib/player.svelte.js';
 
   let { pid, id } = $props();
@@ -36,6 +37,12 @@
     const title = `${d.item.title} S${pad(e.season)}E${pad(e.episode)}`;
     if (onDisk(e)) playLocal(diskPath(e), title);
     else playProvider({ pid, kind: 'episode', id: e.id, sid: id, ext: e.ext, title });
+  }
+  const trackItem = (e) => ({ pid, id: e.id, sid: id, path: diskPath(e), title: `${d.item.title} S${pad(e.season)}E${pad(e.episode)}` });
+  function check(ev, e) {
+    ev.preventDefault();
+    ev.stopPropagation();
+    checkTracks(trackItem(e));
   }
   const available = (e) => !qmap[e.id] && !onDisk(e);
 
@@ -124,6 +131,7 @@
           <div class="eps">
             {#each s.episodes as e (e.id)}
               {@const q = qmap[e.id]}
+              {@const found = foundTracks(trackItem(e))}
               <label class="ep" class:sel={selected.has(e.id)} class:dim={!available(e)}>
                 <input type="checkbox" checked={selected.has(e.id)} disabled={!available(e)} onchange={() => toggle(e)} />
                 <span class="num mono">S{pad(e.season)}E{pad(e.episode)}</span>
@@ -131,12 +139,16 @@
                 <span class="et">
                   <span class="title">{e.title}</span>
                   {#if e.plot}<span class="plot faint">{e.plot}</span>{/if}
-                  <Labels labels={e.labels} />
+                  <Labels labels={e.labels} lang={found ? '' : e.audio_lang} />
+                  {#if found}<span class="langs faint">Audio: {summary(found, 'audio') || 'none'} · Subtitles: {summary(found, 'subtitle') || 'none'}</span>{/if}
                 </span>
                 <span class="tags">
                   {#if e.duration}<span class="faint small">{e.duration}</span>{/if}
                   {#if e.subtitles?.some((x) => x.forced)}<span class="chip info">Forced subs</span>{/if}
                   {#if onDisk(e)}<span class="chip ok"><Icon name="check" size={12} stroke={3} /> On disk</span>{/if}
+                  <button class="btn ghost icon playbtn" title="Check languages" aria-label="Check languages" onclick={(ev) => check(ev, e)}>
+                    <Icon name="captions" size={16} />
+                  </button>
                   <button class="btn ghost icon playbtn" title={onDisk(e) ? 'Play from library' : 'Play (stream via server)'} onclick={(ev) => play(ev, e)}>
                     <Icon name="play" size={13} />
                   </button>
@@ -260,6 +272,9 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  .langs {
+    font-size: 12.5px;
   }
   .tags {
     display: flex;

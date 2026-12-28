@@ -102,3 +102,20 @@ func soundName(a map[string]flex) string {
 	}
 	return name
 }
+
+// audioLang returns the language code of the audio track that the provider
+// describes, for example "eng", or "" when it is not known.
+func audioLang(audio json.RawMessage) string {
+	var a struct {
+		Tags json.RawMessage `json:"tags"`
+	}
+	decodeObject(audio, &a)
+	var tags map[string]flex
+	decodeObject(a.Tags, &tags)
+	for k, v := range tags {
+		if l := strings.ToLower(v.String()); strings.EqualFold(k, "language") && l != "und" {
+			return l
+		}
+	}
+	return ""
+}

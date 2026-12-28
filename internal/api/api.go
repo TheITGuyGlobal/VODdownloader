@@ -64,6 +64,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/img", s.image)
 	mux.HandleFunc("GET /api/ip", s.externalIP)
 	mux.HandleFunc("POST /api/stream/reserve", s.reserveStream)
+	mux.HandleFunc("POST /api/tracks", s.tracks)
 	mux.HandleFunc("GET /api/stream/{pid}/movie/{id}/{name}", s.stream)
 	mux.HandleFunc("HEAD /api/stream/{pid}/movie/{id}/{name}", s.stream)
 	mux.HandleFunc("GET /api/stream/{pid}/episode/{sid}/{eid}/{name}", s.stream)

@@ -11,6 +11,7 @@ Use it in the same way as Sonarr and Radarr, but for IPTV video-on-demand.
 - **Browse by category**, sorted by name or by date added.
 - **Detail pages** for movies and series, with plot, cast, seasons and episodes.
 - **Video and audio quality.** Movies and episodes show labels such as `1080p`, `HDR10` and `Dolby Digital 5.1`, when an Xtream provider sends these details.
+- **Audio and subtitle languages.** The app shows the audio language when the provider sends it. **Check languages** opens the file and lists all its audio and subtitle tracks. The check uses one provider connection for some seconds. A file in your library needs no connection.
 - **Season and episode selection.** Tick a season to select all its missing episodes, or tick single episodes.
 - **Library markers.** Posters and episodes that are already on disk get a badge.
 - **Managed queue.** Series download in season and episode order. Movies download in the order that you added them. You can pause, resume, cancel, retry and move items to the top, and pause the whole queue.
@@ -92,7 +93,7 @@ Some providers refuse unknown clients. The app sends a VLC user agent by default
 
 ## Development
 
-You need Go 1.26 and Node.js 22.
+You need Go 1.26 and Node.js 22. **Check languages** also needs `ffprobe`, which is part of FFmpeg. The Docker image contains it.
 
 ```bash
 cd web && npm install && npm run build
@@ -107,6 +108,8 @@ The repository has a mock Xtream server with a generated catalogue for developme
 ```bash
 go run ./cmd/mockxtream -listen :8090
 ```
+
+To serve a real video file, for example to test the player or **Check languages**, add `-video <file>`.
 
 Add a provider with URL `http://localhost:8090`, user name `demo` and password `demo`.
 
@@ -131,6 +134,7 @@ A merge to `main` publishes the `latest` image. To release a version, wait until
 | `internal/provider` | Xtream Codes client and M3U parser. |
 | `internal/catalog` | Catalogue refresh, search, browse, details and library markers. |
 | `internal/downloader` | The download queue and download manager. |
+| `internal/probe` | The audio and subtitle tracks of a file, read with `ffprobe`. |
 | `internal/naming` | Title clean-up and Plex/Kodi paths. |
 | `internal/store` | SQLite schema and settings. |
 | `internal/api` | HTTP API and static file server. |

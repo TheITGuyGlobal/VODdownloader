@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -59,27 +60,33 @@ func (s *Server) resolveStream(r *http.Request) (*store.Provider, string, string
 	if err != nil {
 		return nil, "", "", "", errors.New("invalid provider")
 	}
+	if sid := r.PathValue("sid"); sid != "" {
+		return s.resolve(r.Context(), pid, sid, r.PathValue("eid"))
+	}
+	return s.resolve(r.Context(), pid, "", r.PathValue("id"))
+}
+
+// resolve does the work of resolveStream. An episode has a series ID.
+func (s *Server) resolve(ctx context.Context, pid int64, sid, id string) (*store.Provider, string, string, string, error) {
 	p, err := s.St.Provider(pid)
 	if err != nil {
 		return nil, "", "", "", err
 	}
-	if sid := r.PathValue("sid"); sid != "" {
-		eid := r.PathValue("eid")
-		info, err := s.Cat.SeriesInfo(r.Context(), pid, sid)
+	if sid != "" {
+		info, err := s.Cat.SeriesInfo(ctx, pid, sid)
 		if err != nil {
 			return nil, "", "", "", err
 		}
 		for _, sn := range info.Seasons {
 			for _, e := range sn.Episodes {
-				if e.ID == eid {
-					return p, e.URL, e.Ext, streamKey(pid, "episode", eid), nil
+				if e.ID == id {
+					return p, e.URL, e.Ext, streamKey(pid, "episode", id), nil
 				}
 			}
 		}
 		return nil, "", "", "", store.ErrNotFound
 	}
-	id := r.PathValue("id")
-	d, err := s.Cat.Movie(r.Context(), pid, id)
+	d, err := s.Cat.Movie(ctx, pid, id)
 	if err != nil {
 		return nil, "", "", "", err
 	}
@@ -222,9 +229,11 @@ func (s *Server) stream(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// localFile plays a file from the library folders.
-func (s *Server) localFile(w http.ResponseWriter, r *http.Request) {
-	path := filepath.Clean(r.URL.Query().Get("path"))
+var errNotInLibrary = errors.New("the file is not in a library folder")
+
+// libraryPath cleans a path and reports if it is in a library folder.
+func (s *Server) libraryPath(path string) (string, bool) {
+	path = filepath.Clean(path)
 	allowed := false
 	for _, root := range []string{s.St.Setting(store.SettingTVDir), s.St.Setting(store.SettingMovieDir)} {
 		root = filepath.Clean(root)
@@ -232,8 +241,14 @@ func (s *Server) localFile(w http.ResponseWriter, r *http.Request) {
 			allowed = true
 		}
 	}
-	if !allowed || !filepath.IsAbs(path) {
-		writeErr(w, http.StatusForbidden, errors.New("the file is not in a library folder"))
+	return path, allowed && filepath.IsAbs(path)
+}
+
+// localFile plays a file from the library folders.
+func (s *Server) localFile(w http.ResponseWriter, r *http.Request) {
+	path, ok := s.libraryPath(r.URL.Query().Get("path"))
+	if !ok {
+		writeErr(w, http.StatusForbidden, errNotInLibrary)
 		return
 	}
 	f, err := os.Open(path)

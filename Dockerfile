@@ -22,6 +22,8 @@ RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH GOARM=${TARGETVARIANT#v} \
 
 # 3. Small runtime image.
 FROM alpine:3.22
+# ffprobe reads the audio and subtitle languages of a file.
+RUN apk add --no-cache ffmpeg
 COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
 COPY --from=build /out/voddownloader /usr/local/bin/voddownloader
 ENV PORT=6789 \
